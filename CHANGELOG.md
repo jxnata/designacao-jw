@@ -6,6 +6,8 @@ versionamento é [semver](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [2.1.0] — 2026-12-28
+
 ### Adicionado
 
 - **Partes feitas pelo presidente** (ex.: "Discurso a ser feito pelo
