@@ -1,4 +1,12 @@
-import type { Config, Pessoa, TipoParte } from "./types";
+import type { Config, Parte, Pessoa, TipoParte } from "./types";
+
+/** A apostila às vezes reserva uma parte ao presidente da reunião (ex.:
+ * "Discurso a ser feito pelo presidente", na abertura de "Fazendo
+ * discípulos"). Não é designação de estudante: acompanha quem preside.
+ * Detectado pela descrição, então vale também para semanas já importadas. */
+export function ehParteDoPresidente(p: Pick<Parte, "descricao">): boolean {
+  return /\b(feit|proferid|apresentad|conduzid|dirigid)[oa]\s+pelo\s+presidente\b/i.test(p.descricao);
+}
 
 /** Espelho em TS das regras de `src-tauri/src/assign/rules.rs`, usado só
  * para ordenar/realçar as opções elegíveis no `<select>` do preview — a

@@ -118,6 +118,10 @@ describe("numeroCantico", () => {
     expect(numeroCantico(97)).toBe(97);
   });
 
+  it("aceita cânticos novos do repertório (164, usado na apostila de jan/2027)", () => {
+    expect(numeroCantico(164)).toBe(164);
+  });
+
   it("extrai o número de um texto substituto", () => {
     expect(numeroCantico("Cântico 97 e oração")).toBe(97);
   });

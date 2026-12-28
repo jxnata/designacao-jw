@@ -203,6 +203,9 @@ export interface ItemPreview {
   pessoa_id: number | null;
   ajudante_id: number | null;
   sala: Sala;
+  /** true quando a apostila reserva a parte ao presidente — ver
+   * `ehParteDoPresidente` em regras.ts. */
+  do_presidente?: boolean;
   /** true quando o evento marcado na semana (assembleia/congresso/visita/
    * celebração) impede designar essa unidade — a UI desabilita os campos. */
   bloqueado?: boolean;

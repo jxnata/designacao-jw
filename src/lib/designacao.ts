@@ -20,6 +20,7 @@ import type {
   Semana,
 } from "./types";
 import { EVENTOS_SEM_REUNIAO, ROTULO_TIPO, TITULO_DISCURSO_VISITA } from "./types";
+import { ehParteDoPresidente } from "./regras";
 import { SECAO_POR_TIPO } from "./secoes";
 
 /** Salas adicionais, na ordem em que devem aparecer (depois do salão
@@ -102,6 +103,7 @@ export function unidadesDaSemana(
       pessoa_id: null,
       ajudante_id: null,
       sala: "principal",
+      do_presidente: ehParteDoPresidente(p),
     });
   }
   unidades.push({
@@ -143,6 +145,7 @@ export function unidadesDaSemana(
         pessoa_id: null,
         ajudante_id: null,
         sala,
+        do_presidente: ehParteDoPresidente(p),
       });
     }
   }
@@ -255,9 +258,10 @@ export async function gerarPreview(
   }));
 
   // A oração inicial não passa pelo balanceador: é sempre feita por quem
-  // preside a reunião naquela semana, então nem entra no sorteio.
+  // preside a reunião naquela semana, então nem entra no sorteio. O mesmo
+  // vale para as partes que a apostila reserva ao presidente.
   const partesParaDesignar: ParteParaDesignar[] = unidadesComEvento
-    .filter((u) => u.tipo !== "oracao_inicial" && !u.bloqueado)
+    .filter((u) => u.tipo !== "oracao_inicial" && !u.do_presidente && !u.bloqueado)
     .map((u) => ({
       parte_id: u.parte_id,
       semana_ordinal: semanaOrdinalPorId.get(u.semana_id) ?? 0,
@@ -278,21 +282,46 @@ export async function gerarPreview(
   });
 
   const porId = new Map(resultado.map((r) => [r.parte_id, r]));
-  const presidentePorSemana = new Map<number, number | null>();
+  const presidentes = new Map<string, number | null>();
   for (const u of unidadesComEvento) {
-    // A oração inicial sempre acompanha o presidente do salão principal,
-    // mesmo quando há salas adicionais com presidente próprio.
-    if (u.tipo === "presidente" && u.sala === "principal") {
-      presidentePorSemana.set(u.semana_id, porId.get(u.parte_id)?.pessoa_id ?? null);
+    if (u.tipo === "presidente") {
+      presidentes.set(`${u.semana_id}:${u.sala}`, porId.get(u.parte_id)?.pessoa_id ?? null);
     }
   }
 
   return unidadesComEvento.map((u) => {
     if (u.bloqueado) return u;
-    if (u.tipo === "oracao_inicial") {
-      return { ...u, pessoa_id: presidentePorSemana.get(u.semana_id) ?? null, ajudante_id: null };
+    // A oração inicial só existe no salão principal, então acompanha o
+    // presidente de lá; as partes do presidente seguem o de cada sala.
+    if (u.tipo === "oracao_inicial" || u.do_presidente) {
+      return { ...u, pessoa_id: presidentes.get(`${u.semana_id}:${u.sala}`) ?? null, ajudante_id: null };
     }
     const r = porId.get(u.parte_id);
     return { ...u, pessoa_id: r?.pessoa_id ?? null, ajudante_id: r?.ajudante_id ?? null };
+  });
+}
+
+/** Troca a pessoa (ou o ajudante) de uma unidade do preview. Ao trocar o
+ * presidente, as partes reservadas a ele na mesma semana e sala vão junto —
+ * exceto as que já tinham sido ajustadas à mão para outra pessoa. */
+export function trocarPessoa(
+  itens: ItemPreview[],
+  parteId: string,
+  campo: "pessoa_id" | "ajudante_id",
+  valor: number | null,
+): ItemPreview[] {
+  const alvo = itens.find((i) => i.parte_id === parteId);
+  if (!alvo) return itens;
+  const trocaPresidente = alvo.tipo === "presidente" && campo === "pessoa_id";
+  return itens.map((i) => {
+    if (i.parte_id === parteId) return { ...i, [campo]: valor };
+    const acompanha =
+      trocaPresidente &&
+      i.do_presidente &&
+      !i.bloqueado &&
+      i.semana_id === alvo.semana_id &&
+      i.sala === alvo.sala &&
+      (i.pessoa_id === null || i.pessoa_id === alvo.pessoa_id);
+    return acompanha ? { ...i, pessoa_id: valor } : i;
   });
 }

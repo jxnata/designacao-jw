@@ -6,6 +6,32 @@ versionamento é [semver](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Partes feitas pelo presidente** (ex.: "Discurso a ser feito pelo
+  presidente", em "Fazendo discípulos") são atribuídas automaticamente a
+  quem preside a reunião — em cada sala, quando há salas adicionais — e
+  acompanham a troca do presidente no preview. Elas não geram S-89 nem
+  contam no rodízio de discursos de estudante.
+
+### Alterado
+
+- A confirmação ao excluir uma pessoa agora avisa que as designações dela
+  ficam em branco, inclusive em semanas finalizadas, e sugere desmarcar
+  "Ativo" para manter o histórico.
+
+### Corrigido
+
+- **Importação da apostila `.jwpub` de 2027** ("Viva e Ensine Igual a
+  Jesus"), que falhava com "Não foi possível ler o arquivo .jwpub" por causa
+  do novo formato da publicação — `meeting-schedules-parser` atualizada para
+  a 4.6.0.
+- Cânticos acima do 163 (ex.: o 164, usado em janeiro de 2027) não são mais
+  descartados na importação do `.jwpub`.
+- **Excluir pessoas que já tinham designações** voltou a funcionar: o banco
+  recusava a exclusão e a tela não mostrava erro nenhum. Falhas ao excluir
+  agora aparecem na tela.
+
 ## [2.0.0] — 2026-09-14
 
 ### Adicionado

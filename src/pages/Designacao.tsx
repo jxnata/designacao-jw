@@ -34,6 +34,7 @@ import {
   gerarPreview,
   montarUnidades,
   parsearChave,
+  trocarPessoa,
 } from "../lib/designacao";
 import { elegivel, elegivelAjudante } from "../lib/regras";
 import { CORES_SECAO, SECAO_POR_TIPO } from "../lib/secoes";
@@ -148,7 +149,7 @@ export default function Designacao() {
   }
 
   function atualizarItem(parteId: string, campo: "pessoa_id" | "ajudante_id", valor: number | null) {
-    setPreview((p) => (p ? p.map((i) => (i.parte_id === parteId ? { ...i, [campo]: valor } : i)) : p));
+    setPreview((p) => (p ? trocarPessoa(p, parteId, campo, valor) : p));
   }
 
   function inverterAjudante(parteId: string) {
@@ -615,7 +616,11 @@ function LinhaPreview({
   const secao = SECAO_POR_TIPO[item.tipo];
   const cores = secao ? CORES_SECAO[secao] : null;
   const ehDiscursoVisita = item.titulo === TITULO_DISCURSO_VISITA;
-  const subtitulo = ehDiscursoVisita ? "Superintendente Viajante" : ROTULO_TIPO[item.tipo];
+  const subtitulo = ehDiscursoVisita
+    ? "Superintendente Viajante"
+    : item.do_presidente
+      ? "Feito pelo presidente"
+      : ROTULO_TIPO[item.tipo];
 
   return (
     <div

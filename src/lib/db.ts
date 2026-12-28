@@ -1,4 +1,5 @@
 import Database from "@tauri-apps/plugin-sql";
+import { ehParteDoPresidente } from "./regras";
 import type {
   Config,
   Designacao,
@@ -75,8 +76,14 @@ export async function salvarPessoa(p: Omit<Pessoa, "id"> & { id?: number }): Pro
   return res.lastInsertId as number;
 }
 
+/** Exclui a pessoa, deixando em branco as designações que apontavam para
+ * ela. `designacoes` referencia `pessoas` sem `ON DELETE`, então o DELETE
+ * direto falha com erro de FOREIGN KEY para quem já foi designado. A linha é
+ * mantida (em vez de apagada) para não perder a outra pessoa da dupla. */
 export async function excluirPessoa(id: number): Promise<void> {
   const db = await getDb();
+  await db.execute(`UPDATE designacoes SET pessoa_id = NULL WHERE pessoa_id = $1`, [id]);
+  await db.execute(`UPDATE designacoes SET ajudante_id = NULL WHERE ajudante_id = $1`, [id]);
   await db.execute(`DELETE FROM pessoas WHERE id = $1`, [id]);
 }
 
@@ -314,12 +321,20 @@ export interface HistoricoParaBalanceador {
  * balanceador em Rust — ele mesmo agrega e calcula recência. */
 export async function historicoParaBalanceador(): Promise<HistoricoParaBalanceador[]> {
   const db = await getDb();
-  const principais = await db.select<{ pessoa_id: number; tipo: string; ordinal: number }[]>(`
-    SELECT d.pessoa_id as pessoa_id, d.tipo as tipo, s.ordinal as ordinal
+  const linhas = await db.select<
+    { pessoa_id: number; tipo: string; ordinal: number; descricao: string | null }[]
+  >(`
+    SELECT d.pessoa_id as pessoa_id, d.tipo as tipo, s.ordinal as ordinal, p.descricao as descricao
     FROM designacoes d
     JOIN semanas s ON s.id = d.semana_id AND s.status = 'final'
+    LEFT JOIN partes p ON p.id = d.parte_id
     WHERE d.pessoa_id IS NOT NULL
   `);
+  // Partes do presidente não contam no rodízio de discursos de estudante —
+  // quem presidiu já é contado pela própria presidência.
+  const principais = linhas
+    .filter((l) => !ehParteDoPresidente({ descricao: l.descricao ?? "" }))
+    .map(({ pessoa_id, tipo, ordinal }) => ({ pessoa_id, tipo, ordinal }));
   const ajudantes = await db.select<{ pessoa_id: number; tipo: string; ordinal: number }[]>(`
     SELECT d.ajudante_id as pessoa_id, d.tipo as tipo, s.ordinal as ordinal
     FROM designacoes d

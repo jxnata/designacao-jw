@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, StandardFonts, rgb } from "pdf-lib";
 import s89Url from "../assets/S-89_T.pdf?url";
+import { ehParteDoPresidente } from "./regras";
 import { SECAO_POR_TIPO } from "./secoes";
 import type { Designacao, Parte, Pessoa, Sala } from "./types";
 
@@ -149,6 +150,7 @@ export function designacoesParaS89(partes: Parte[], designacoes: Designacao[]): 
     if (designacao.parte_id == null || designacao.pessoa_id == null) continue;
     const parte = porParteId.get(designacao.parte_id);
     if (!parte || SECAO_POR_TIPO[parte.tipo] !== "ministerio") continue;
+    if (ehParteDoPresidente(parte)) continue; // não é designação de estudante
     resultado.push({ parte, designacao });
   }
   return resultado.sort((a, b) => a.parte.ordem - b.parte.ordem);

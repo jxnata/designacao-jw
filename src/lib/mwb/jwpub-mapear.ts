@@ -37,10 +37,10 @@ const DURACAO_JOIAS = 10;
 const DURACAO_LEITURA = 4;
 const DURACAO_ESTUDO_BIBLICO = 30;
 
-/** Nenhum cântico do repertório passa deste número. Usado para descartar
- * texto substituto (ex.: "Cântico e oração" sem número) que a lib às vezes
- * devolve em `mwb_song_middle`/`mwb_song_conclude`. */
-const CANTICO_MAX = 163;
+/** Teto de sanidade para descartar números que claramente não são cânticos.
+ * Folgado de propósito: o repertório cresce (a apostila de jan/2027 já usa
+ * o 164), e um limite exato apagaria cânticos novos sem avisar. */
+const CANTICO_MAX = 199;
 
 function numeroDoTitulo(titulo: string | undefined): number | null {
   const m = /^\s*(\d+)[.．]\s*/.exec(titulo ?? "");

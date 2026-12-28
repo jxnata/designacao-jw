@@ -67,12 +67,19 @@ export default function Pessoas() {
 
   async function excluir(p: Pessoa) {
     const ok = await confirm(
-      `Excluir ${p.nome}? O histórico de designações dela será perdido.`,
+      `Excluir ${p.nome}? O histórico será perdido e as designações dessa pessoa ficarão em branco, inclusive ` +
+        `nas semanas já finalizadas. Para manter o histórico, edite a pessoa e desmarque "Ativo".`,
       { title: "Excluir pessoa", kind: "warning" },
     );
     if (!ok) return;
-    await excluirPessoa(p.id);
-    await recarregar();
+    setErro(null);
+    try {
+      await excluirPessoa(p.id);
+      if (form.id === p.id) setForm(VAZIO);
+      await recarregar();
+    } catch (e) {
+      setErro(String(e));
+    }
   }
 
   const pessoasFiltradas = pessoas.filter((p) =>
