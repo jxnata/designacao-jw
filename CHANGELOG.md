@@ -6,6 +6,8 @@ versionamento é [semver](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [2.3.0] — 2026-12-29
+
 ### Adicionado
 
 - **Homens nas demonstrações** de "Faça Seu Melhor no Ministério": nova
