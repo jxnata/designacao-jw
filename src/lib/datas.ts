@@ -1,4 +1,4 @@
-/** Helpers de data e nome de arquivo usados na geração dos S-89. */
+/** Helpers de data e nome de arquivo usados na impressão e nos S-89. */
 
 /** Segunda-feira da semana ISO informada (4 de janeiro sempre cai na semana 1). */
 function segundaFeiraDaSemanaIso(ano: number, semanaIso: number): Date {
@@ -28,6 +28,13 @@ export function formatarData(d: Date): string {
   const mes = String(d.getUTCMonth() + 1).padStart(2, "0");
   const ano = d.getUTCFullYear();
   return `${dia}/${mes}/${ano}`;
+}
+
+/** Dia da reunião por extenso, sem o ano e sem "-feira": "quarta, 30 de dezembro". */
+export function formatarDiaReuniao(d: Date): string {
+  return new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    .format(d)
+    .replace("-feira", "");
 }
 
 /** Normaliza texto para uso em nome de arquivo/pasta: sem acentos, minúsculo,

@@ -123,5 +123,14 @@ pub fn migrations() -> Vec<Migration> {
                 CHECK (evento IS NULL OR evento IN ('assembleia','congresso','visita','celebracao'));
         "#,
         },
+        Migration {
+            version: 7,
+            description: "opcoes de homens nas demonstracoes e dia da reuniao na impressao",
+            kind: MigrationKind::Up,
+            sql: r#"
+            ALTER TABLE config ADD COLUMN usar_homens_demonstracoes INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE config ADD COLUMN exibir_dia_reuniao INTEGER NOT NULL DEFAULT 0;
+        "#,
+        },
     ]
 }

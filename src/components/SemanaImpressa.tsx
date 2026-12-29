@@ -1,3 +1,4 @@
+import { dataDaReuniao, formatarDiaReuniao } from "../lib/datas";
 import { calcularHorarios } from "../lib/horarios";
 import { CORES_SECAO, SECAO_POR_TIPO } from "../lib/secoes";
 import { EVENTOS_SEM_REUNIAO, ROTULO_EVENTO, ROTULO_SALA, TITULO_DISCURSO_VISITA } from "../lib/types";
@@ -171,8 +172,15 @@ export default function SemanaImpressa({ semana, partes, designacoes, pessoasPor
   return (
     <div className="semana-impressa mb-6 rounded border border-slate-200 p-3">
       <div className="mb-1 flex items-baseline justify-between border-b border-slate-300 pb-1">
-        <div className="text-sm font-semibold">
-          {semana.intervalo_texto} | {semana.leitura_semanal}
+        <div>
+          <div className="text-sm font-semibold">
+            {semana.intervalo_texto} | {semana.leitura_semanal}
+          </div>
+          {config.exibir_dia_reuniao && (
+            <div className="text-[11px] text-slate-600">
+              {formatarDiaReuniao(dataDaReuniao(semana.ano, semana.semana_iso, config.dia_semana))}
+            </div>
+          )}
         </div>
         <div className="text-right text-[10px]">
           <div className="text-slate-500">Presidente:</div>

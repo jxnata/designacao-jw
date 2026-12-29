@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { basename, dirname } from "@tauri-apps/api/path";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { FileDown, Loader2, Printer } from "lucide-react";
+import { FileDown, LayoutGrid, Loader2, Printer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getConfig, listarDesignacoesPorSemana, listarPartes, listarPessoas, listarSemanas } from "../lib/db";
 import { dataDaReuniao, formatarData, slug } from "../lib/datas";
-import { dadosS89DeDesignacao, designacoesParaS89, gerarS89 } from "../lib/s89";
+import { dadosS89DeDesignacao, designacoesParaS89, gerarS89, montarFolhasS89, type DadosS89 } from "../lib/s89";
 import type { Config, Designacao, Parte, Pessoa, Semana } from "../lib/types";
 import SemanaImpressa from "../components/SemanaImpressa";
 import "../print.css";
@@ -17,11 +18,14 @@ interface Dados {
   designacoes: Designacao[];
 }
 
+/** Um PDF por designação, ou um único PDF com quatro S-89 por página. */
+type ModoS89 = "arquivos" | "folhas";
+
 export default function Impressao() {
   const [config, setConfig] = useState<Config | null>(null);
   const [pessoasPorId, setPessoasPorId] = useState<Map<number, Pessoa>>(new Map());
   const [dados, setDados] = useState<Dados[] | null>(null);
-  const [gerando, setGerando] = useState<{ atual: number; total: number } | null>(null);
+  const [gerando, setGerando] = useState<{ modo: ModoS89; atual: number; total: number } | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
@@ -69,6 +73,57 @@ export default function Impressao() {
     }
   }
 
+  /** Preenche o S-89 de cada designação das semanas mostradas, em ordem. */
+  async function preencherS89(modo: ModoS89) {
+    // `config`/`dados` já foram checados no early return do início do
+    // componente, mas essa garantia não atravessa o fechamento desta
+    // função — daí os `!` abaixo.
+    const cfg = config!;
+    const itens = dados!.flatMap(({ semana, partes, designacoes }) =>
+      designacoesParaS89(partes, designacoes).map((item) => ({ semana, item })),
+    );
+    const preenchidos: { semana: Semana; parte: Parte; dadosFormulario: DadosS89; bytes: Uint8Array }[] = [];
+
+    setGerando({ modo, atual: 0, total: itens.length });
+    for (const { semana, item } of itens) {
+      const data = formatarData(dataDaReuniao(semana.ano, semana.semana_iso, cfg.dia_semana));
+      const dadosFormulario = dadosS89DeDesignacao(item, pessoasPorId, data);
+      const bytes = await gerarS89(dadosFormulario);
+      preenchidos.push({ semana, parte: item.parte, dadosFormulario, bytes });
+      setGerando({ modo, atual: preenchidos.length, total: itens.length });
+    }
+    return preenchidos;
+  }
+
+  async function salvarFolhasS89() {
+    setErro(null);
+    setMensagem(null);
+    try {
+      const destino = await save({
+        title: "Salvar S-89 para impressão",
+        defaultPath: "S-89-para-impressao.pdf",
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      if (!destino) return;
+
+      const preenchidos = await preencherS89("folhas");
+      const bytes = await montarFolhasS89(preenchidos.map((p) => p.bytes));
+      await invoke<number>("salvar_arquivos", {
+        pasta: await dirname(destino),
+        arquivos: [{ caminho_relativo: await basename(destino), bytes: Array.from(bytes) }],
+      });
+      setMensagem(
+        `${preenchidos.length} S-89 em ${Math.ceil(preenchidos.length / 4)} página(s), salvo(s) em ${destino}`,
+      );
+      await revealItemInDir(destino).catch(() => {});
+    } catch (e) {
+      console.error("Falha ao gerar os S-89 para impressão", e);
+      setErro(String(e));
+    } finally {
+      setGerando(null);
+    }
+  }
+
   async function gerarArquivosS89() {
     setErro(null);
     setMensagem(null);
@@ -76,36 +131,16 @@ export default function Impressao() {
     const pasta = await open({ directory: true, title: "Escolher pasta para os S-89" });
     if (!pasta || Array.isArray(pasta)) return;
 
-    // `config`/`dados` já foram checados no early return do início do
-    // componente, mas essa garantia não atravessa o fechamento desta
-    // função — daí os `!` abaixo.
-    const cfg = config!;
-    const arquivos: { caminho_relativo: string; bytes: number[] }[] = [];
-    const itens = dados!.flatMap(({ semana, partes, designacoes }) =>
-      designacoesParaS89(partes, designacoes).map((item) => ({ semana, item })),
-    );
-
-    setGerando({ atual: 0, total: itens.length });
     try {
-      for (let i = 0; i < itens.length; i++) {
-        const { semana, item } = itens[i];
-        const data = formatarData(dataDaReuniao(semana.ano, semana.semana_iso, cfg.dia_semana));
-        const dadosFormulario = dadosS89DeDesignacao(item, pessoasPorId, data);
-        const bytes = await gerarS89(dadosFormulario);
-
-        const numero = item.parte.numero != null ? String(item.parte.numero).padStart(2, "0") : "00";
+      const arquivos = (await preencherS89("arquivos")).map(({ semana, parte, dadosFormulario, bytes }) => {
+        const numero = parte.numero != null ? String(parte.numero).padStart(2, "0") : "00";
         // A sala entra no nome do arquivo para não sobrescrever o S-89 do
         // salão principal quando a mesma parte tem designações em mais de
         // uma sala na mesma semana.
         const sufixoSala = dadosFormulario.sala === "principal" ? "" : `-sala${dadosFormulario.sala.toUpperCase()}`;
         const nomeArquivo = `${semana.ano}-S${String(semana.semana_iso).padStart(2, "0")}-p${numero}${sufixoSala}-${slug(dadosFormulario.nome)}.pdf`;
-
-        arquivos.push({
-          caminho_relativo: `S-89/${nomeArquivo}`,
-          bytes: Array.from(bytes),
-        });
-        setGerando({ atual: i + 1, total: itens.length });
-      }
+        return { caminho_relativo: `S-89/${nomeArquivo}`, bytes: Array.from(bytes) };
+      });
 
       const gravados = await invoke<number>("salvar_arquivos", { pasta, arquivos });
       setMensagem(`${gravados} S-89 salvo(s) em ${pasta}/S-89`);
@@ -129,7 +164,7 @@ export default function Impressao() {
             disabled={!!gerando || totalS89 === 0}
             title={totalS89 === 0 ? "Nenhuma designação de leitura ou ministério encontrada" : undefined}
           >
-            {gerando ? (
+            {gerando?.modo === "arquivos" ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
                 Gerando… {gerando.atual}/{gerando.total}
@@ -138,6 +173,28 @@ export default function Impressao() {
               <>
                 <FileDown className="size-4" />
                 Gerar S-89
+              </>
+            )}
+          </button>
+          <button
+            className="inline-flex items-center gap-1.5 rounded border border-teal-700 px-4 py-1.5 text-sm font-medium text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+            onClick={salvarFolhasS89}
+            disabled={!!gerando || totalS89 === 0}
+            title={
+              totalS89 === 0
+                ? "Nenhuma designação de leitura ou ministério encontrada"
+                : "Um único PDF em A4, com quatro S-89 por página"
+            }
+          >
+            {gerando?.modo === "folhas" ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Gerando… {gerando.atual}/{gerando.total}
+              </>
+            ) : (
+              <>
+                <LayoutGrid className="size-4" />
+                Salvar S-89 para impressão
               </>
             )}
           </button>

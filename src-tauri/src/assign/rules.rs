@@ -2,7 +2,8 @@
 //! congregação (ver plano): anciãos/servos para Tesouros/Joias/Vida
 //! Cristã/Consideração (ministério), só anciãos para Necessidades Locais e
 //! partes que exigem anciãos, homens (não precisa publicador nem batizado)
-//! para a leitura, mulheres para as demonstrações de Faça Seu Melhor,
+//! para a leitura, mulheres (e homens, se configurado) para as
+//! demonstrações de Faça Seu Melhor,
 //! homens batizados para discursos e orações, e anciãos (com servo como
 //! reforço penalizado) para presidente e estudo bíblico.
 
@@ -78,7 +79,7 @@ pub fn elegivel(
             p.sexo == 'm' && (config.usar_anciaos_leitura || !p.anciao),
             false,
         ),
-        MinisterioDemonstracao => (p.sexo == 'f', false),
+        MinisterioDemonstracao => (p.sexo == 'f' || config.usar_homens_demonstracoes, false),
         MinisterioDiscurso => (homem_batizado(p), false),
         VidaCristaAncioes | NecessidadesLocais => (p.anciao, false),
         EstudoBiblico => {

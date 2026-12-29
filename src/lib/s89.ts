@@ -133,6 +133,48 @@ export async function gerarS89(dados: DadosS89): Promise<Uint8Array> {
   return pdfDoc.save();
 }
 
+const A4 = { largura: 595.28, altura: 841.89 };
+/** Respiro (pt) em volta de cada S-89 dentro do seu quarto de página. */
+const MARGEM_S89 = 14;
+
+/**
+ * Junta S-89 já preenchidos (saída de `gerarS89`) em folhas A4 com quatro
+ * por página, na ordem recebida: cada um ocupa um quarto da folha, com
+ * linhas tracejadas no meio para orientar o corte.
+ */
+export async function montarFolhasS89(formularios: Uint8Array[]): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  const largura = A4.largura / 2;
+  const altura = A4.altura / 2;
+
+  for (let i = 0; i < formularios.length; i += 4) {
+    const pagina = pdfDoc.addPage([A4.largura, A4.altura]);
+    const corte = { thickness: 0.5, color: rgb(0.7, 0.7, 0.7), dashArray: [4, 4] };
+    pagina.drawLine({ start: { x: largura, y: 0 }, end: { x: largura, y: A4.altura }, ...corte });
+    pagina.drawLine({ start: { x: 0, y: altura }, end: { x: A4.largura, y: altura }, ...corte });
+
+    for (const [posicao, bytes] of formularios.slice(i, i + 4).entries()) {
+      const [formulario] = await pdfDoc.embedPdf(bytes);
+      const escala = Math.min(
+        (largura - 2 * MARGEM_S89) / formulario.width,
+        (altura - 2 * MARGEM_S89) / formulario.height,
+      );
+      const w = formulario.width * escala;
+      const h = formulario.height * escala;
+      const coluna = posicao % 2;
+      const linha = posicao < 2 ? 1 : 0; // a origem do PDF fica embaixo
+      pagina.drawPage(formulario, {
+        x: coluna * largura + (largura - w) / 2,
+        y: linha * altura + (altura - h) / 2,
+        width: w,
+        height: h,
+      });
+    }
+  }
+
+  return pdfDoc.save();
+}
+
 /** Designação de estudante (leitura + Faça Seu Melhor no Ministério) para a
  * qual vale gerar um S-89: as únicas partes com formulário individual. */
 export interface DesignacaoParaS89 {

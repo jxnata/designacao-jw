@@ -149,7 +149,21 @@ export default function Designacao() {
   }
 
   function atualizarItem(parteId: string, campo: "pessoa_id" | "ajudante_id", valor: number | null) {
-    setPreview((p) => (p ? trocarPessoa(p, parteId, campo, valor) : p));
+    setPreview((p) => {
+      if (!p) return p;
+      const novo = trocarPessoa(p, parteId, campo, valor);
+      if (campo !== "pessoa_id" || valor === null) return novo;
+      // A dupla da demonstração é do mesmo sexo por padrão: ao trocar o
+      // estudante por alguém do outro sexo, o ajudante antigo não serve mais.
+      return novo.map((i) =>
+        i.parte_id === parteId &&
+        i.tipo === "ministerio_demonstracao" &&
+        i.ajudante_id !== null &&
+        pessoasPorId.get(i.ajudante_id)?.sexo !== pessoasPorId.get(valor)?.sexo
+          ? { ...i, ajudante_id: null }
+          : i,
+      );
+    });
   }
 
   function inverterAjudante(parteId: string) {
@@ -598,7 +612,7 @@ function LinhaPreview({
 }) {
   const ehLeitorEstudo = item.tipo === "estudo_biblico";
   const opcoes = (
-    mostrarTodos ? pessoas : pessoas.filter((p) => elegivel(item.tipo, p) || p.id === item.pessoa_id)
+    mostrarTodos ? pessoas : pessoas.filter((p) => elegivel(item.tipo, p, config) || p.id === item.pessoa_id)
   )
     .slice()
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -609,7 +623,7 @@ function LinhaPreview({
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
     : pessoaEscolhida
       ? pessoas
-          .filter((p) => mostrarTodos || p.sexo === pessoaEscolhida.sexo)
+          .filter((p) => mostrarTodos || p.sexo === pessoaEscolhida.sexo || p.id === item.ajudante_id)
           .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
       : [];
 

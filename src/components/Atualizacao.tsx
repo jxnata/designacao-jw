@@ -64,8 +64,11 @@ export default function Atualizacao() {
   const notas = limparNotas(update?.body);
 
   return (
-    <section className="mt-6 max-w-md rounded border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-semibold">Atualização do app</h2>
+    <section className="rounded border border-slate-200 bg-white p-4">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <RefreshCw className="size-4 text-teal-700" />
+        Atualização do app
+      </h2>
       <p className="mb-3 mt-1 text-xs text-slate-500">
         {versao && `Versão instalada: ${versao}. `}A verificação usa a internet e só acontece quando você clica no
         botão.

@@ -82,6 +82,10 @@ pub struct ConfiguracaoDesignacao {
     /// condução já é toda em sinais). Default `false`, na mesma linha de
     /// `usar_anciaos_leitura`.
     pub usar_anciaos_leitura_ebc: bool,
+    /// Se homens também entram no sorteio das demonstrações de Faça Seu
+    /// Melhor no Ministério. A dupla continua sempre do mesmo sexo. Default
+    /// `false`: só mulheres, como sempre foi.
+    pub usar_homens_demonstracoes: bool,
 }
 
 impl Default for ConfiguracaoDesignacao {
@@ -91,6 +95,7 @@ impl Default for ConfiguracaoDesignacao {
             usar_servos_estudo_biblico: true,
             usar_anciaos_leitura: false,
             usar_anciaos_leitura_ebc: false,
+            usar_homens_demonstracoes: false,
         }
     }
 }
@@ -232,6 +237,30 @@ fn chave(
     )
 }
 
+/// Penalidade de um candidato a demonstração conforme os ajudantes do mesmo
+/// sexo que restam: evita sortear, por exemplo, o único homem livre da
+/// semana quando ainda há uma dupla de mulheres disponível.
+fn penalidade_sem_dupla(
+    estudante: &Pessoa,
+    pessoas: &[Pessoa],
+    usados_na_semana: &HashSet<i64>,
+    config: &ConfiguracaoDesignacao,
+) -> u32 {
+    let mut possiveis = pessoas
+        .iter()
+        .filter(|p| p.id != estudante.id)
+        .filter(|p| elegivel_ajudante(TipoParte::MinisterioDemonstracao, estudante.sexo, p, config))
+        .peekable();
+    if possiveis.peek().is_none() {
+        // Ficaria sem ajudante: pior do que repetir alguém na semana.
+        PENALIDADE_MESMA_SEMANA * 10
+    } else if possiveis.all(|p| usados_na_semana.contains(&p.id)) {
+        PENALIDADE_MESMA_SEMANA
+    } else {
+        0
+    }
+}
+
 /// Gera as designações para todas as partes informadas, respeitando a ordem
 /// cronológica (`semana_ordinal`) e mantendo o equilíbrio de carga entre as
 /// pessoas elegíveis. Repetir alguém que já tem outra parte na mesma semana
@@ -250,20 +279,33 @@ pub fn gerar_atribuicoes(
     let mut resultado = Vec::with_capacity(partes.len());
 
     // Agrupa por semana preservando a ordem original de cada parte dentro
-    // da semana (importante para o preview ficar na ordem do programa).
-    let mut por_semana: Vec<(i64, Vec<&ParteParaDesignar>)> = Vec::new();
+    // da semana (importante para o preview ficar na ordem do programa). O
+    // índice é a posição do resultado na saída.
+    let mut por_semana: Vec<(i64, Vec<(usize, &ParteParaDesignar)>)> = Vec::new();
     for parte in partes {
         match por_semana.last_mut() {
-            Some((ord, lista)) if *ord == parte.semana_ordinal => lista.push(parte),
-            _ => por_semana.push((parte.semana_ordinal, vec![parte])),
+            Some((ord, lista)) if *ord == parte.semana_ordinal => lista.push((0, parte)),
+            _ => por_semana.push((parte.semana_ordinal, vec![(0, parte)])),
         }
     }
     por_semana.sort_by_key(|(ord, _)| *ord);
+    for (posicao, item) in por_semana.iter_mut().flat_map(|(_, l)| l).enumerate() {
+        item.0 = posicao;
+    }
+
+    // Com homens nas demonstrações, elas são sorteadas por último na semana:
+    // senão tirariam anciãos, servos e batizados de partes que só eles podem
+    // fazer (ex.: Estudo Bíblico), forçando alguém a repetir na mesma reunião.
+    if config.usar_homens_demonstracoes {
+        for (_, lista) in &mut por_semana {
+            lista.sort_by_key(|(_, p)| p.tipo == TipoParte::MinisterioDemonstracao);
+        }
+    }
 
     for (semana_ordinal, partes_semana) in por_semana {
         let mut usados_na_semana: HashSet<i64> = HashSet::new();
 
-        for parte in partes_semana {
+        for (posicao, parte) in partes_semana {
             let candidatos: Vec<(&Pessoa, u32)> = pessoas
                 .iter()
                 .filter_map(|p| {
@@ -271,6 +313,13 @@ pub fn gerar_atribuicoes(
                         let mut penalidade = if reforco { PENALIDADE_REFORCO } else { 0 };
                         if usados_na_semana.contains(&p.id) {
                             penalidade += PENALIDADE_MESMA_SEMANA;
+                        }
+                        if config.usar_homens_demonstracoes
+                            && parte.tipo == TipoParte::MinisterioDemonstracao
+                            && parte.tem_ajudante
+                        {
+                            penalidade +=
+                                penalidade_sem_dupla(p, pessoas, &usados_na_semana, &config);
                         }
                         (p, penalidade)
                     })
@@ -339,15 +388,19 @@ pub fn gerar_atribuicoes(
                 None
             };
 
-            resultado.push(DesignacaoResultado {
-                parte_id: parte.parte_id.clone(),
-                pessoa_id,
-                ajudante_id,
-            });
+            resultado.push((
+                posicao,
+                DesignacaoResultado {
+                    parte_id: parte.parte_id.clone(),
+                    pessoa_id,
+                    ajudante_id,
+                },
+            ));
         }
     }
 
-    resultado
+    resultado.sort_by_key(|(posicao, _)| *posicao);
+    resultado.into_iter().map(|(_, r)| r).collect()
 }
 
 #[cfg(test)]

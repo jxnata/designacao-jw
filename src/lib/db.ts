@@ -103,6 +103,8 @@ function toConfig(r: Record<string, unknown>): Config {
     usar_anciaos_leitura_ebc: bool(r.usar_anciaos_leitura_ebc),
     sala_b: bool(r.sala_b),
     sala_c: bool(r.sala_c),
+    usar_homens_demonstracoes: bool(r.usar_homens_demonstracoes),
+    exibir_dia_reuniao: bool(r.exibir_dia_reuniao),
   };
 }
 
@@ -115,7 +117,7 @@ export async function getConfig(): Promise<Config> {
 export async function salvarConfig(c: Config): Promise<void> {
   const db = await getDb();
   await db.execute(
-    `UPDATE config SET congregacao=$1, dia_semana=$2, horario=$3, transicao_min=$4, usar_servos_presidencia=$5, usar_servos_estudo_biblico=$6, usar_anciaos_leitura=$7, congregacao_sinais=$8, usar_anciaos_leitura_ebc=$9, sala_b=$10, sala_c=$11 WHERE id=1`,
+    `UPDATE config SET congregacao=$1, dia_semana=$2, horario=$3, transicao_min=$4, usar_servos_presidencia=$5, usar_servos_estudo_biblico=$6, usar_anciaos_leitura=$7, congregacao_sinais=$8, usar_anciaos_leitura_ebc=$9, sala_b=$10, sala_c=$11, usar_homens_demonstracoes=$12, exibir_dia_reuniao=$13 WHERE id=1`,
     [
       c.congregacao,
       c.dia_semana,
@@ -128,6 +130,8 @@ export async function salvarConfig(c: Config): Promise<void> {
       int(c.usar_anciaos_leitura_ebc),
       int(c.sala_b),
       int(c.sala_c),
+      int(c.usar_homens_demonstracoes),
+      int(c.exibir_dia_reuniao),
     ],
   );
 }
@@ -396,7 +400,7 @@ export async function importarBackup(b: BackupCompleto): Promise<void> {
     await db.execute(`DELETE FROM pessoas`);
 
     await db.execute(
-      `UPDATE config SET congregacao=$1, dia_semana=$2, horario=$3, transicao_min=$4, usar_servos_presidencia=$5, usar_servos_estudo_biblico=$6, usar_anciaos_leitura=$7, congregacao_sinais=$8, usar_anciaos_leitura_ebc=$9, sala_b=$10, sala_c=$11 WHERE id=1`,
+      `UPDATE config SET congregacao=$1, dia_semana=$2, horario=$3, transicao_min=$4, usar_servos_presidencia=$5, usar_servos_estudo_biblico=$6, usar_anciaos_leitura=$7, congregacao_sinais=$8, usar_anciaos_leitura_ebc=$9, sala_b=$10, sala_c=$11, usar_homens_demonstracoes=$12, exibir_dia_reuniao=$13 WHERE id=1`,
       [
         b.config.congregacao,
         b.config.dia_semana,
@@ -409,6 +413,8 @@ export async function importarBackup(b: BackupCompleto): Promise<void> {
         int(b.config.usar_anciaos_leitura_ebc ?? false),
         int(b.config.sala_b ?? false),
         int(b.config.sala_c ?? false),
+        int(b.config.usar_homens_demonstracoes ?? false),
+        int(b.config.exibir_dia_reuniao ?? false),
       ],
     );
 

@@ -296,3 +296,85 @@ fn usa_historico_para_priorizar_quem_designou_menos() {
         "não deveria escolher quem já está sobrecarregado"
     );
 }
+
+fn com_homens_nas_demonstracoes() -> ConfiguracaoDesignacao {
+    ConfiguracaoDesignacao {
+        usar_homens_demonstracoes: true,
+        ..ConfiguracaoDesignacao::default()
+    }
+}
+
+#[test]
+fn demonstracoes_com_homens_formam_duplas_do_mesmo_sexo() {
+    let pessoas = congregacao_sintetica();
+    let partes: Vec<_> = (0..8).flat_map(partes_da_semana).collect();
+    let por_id: HashMap<i64, &Pessoa> = pessoas.iter().map(|p| (p.id, p)).collect();
+
+    let resultado = gerar_atribuicoes(&pessoas, &[], &partes, com_homens_nas_demonstracoes());
+
+    let mut sexos = std::collections::HashSet::new();
+    for (parte, r) in partes.iter().zip(&resultado) {
+        assert_eq!(
+            parte.parte_id, r.parte_id,
+            "a saída mantém a ordem do programa"
+        );
+        if parte.tipo == TipoParte::MinisterioDemonstracao {
+            let estudante = por_id[&r.pessoa_id.unwrap()];
+            let ajudante = por_id[&r.ajudante_id.unwrap()];
+            assert_eq!(estudante.sexo, ajudante.sexo);
+            sexos.insert(estudante.sexo);
+        }
+    }
+    assert_eq!(sexos.len(), 2, "homens e mulheres deveriam ser sorteados");
+}
+
+/// O único homem não teria com quem formar dupla: a parte vai para as mulheres.
+#[test]
+fn demonstracao_nao_escolhe_homem_sem_dupla() {
+    let pessoas = vec![
+        pessoa(1, "Homem", 'm', false, false, true),
+        pessoa(2, "Mulher1", 'f', false, false, true),
+        pessoa(3, "Mulher2", 'f', false, false, true),
+    ];
+    let partes: Vec<_> = (0..4)
+        .map(|i| ParteParaDesignar {
+            parte_id: i.to_string(),
+            semana_ordinal: 0,
+            tipo: TipoParte::MinisterioDemonstracao,
+            tem_ajudante: true,
+        })
+        .collect();
+
+    for r in gerar_atribuicoes(&pessoas, &[], &partes, com_homens_nas_demonstracoes()) {
+        assert_ne!(r.pessoa_id, Some(1));
+        assert!(r.ajudante_id.is_some());
+    }
+}
+
+/// As demonstrações vêm antes do Estudo Bíblico no programa, mas não podem
+/// consumir o ancião de que ele precisa.
+#[test]
+fn demonstracao_com_homens_nao_tira_anciao_do_estudo_biblico() {
+    let pessoas = vec![
+        pessoa(1, "Anciao", 'm', true, false, true),
+        pessoa(2, "Homem1", 'm', false, false, true),
+        pessoa(3, "Homem2", 'm', false, false, true),
+    ];
+    let parte = |id: &str, tipo, tem_ajudante| ParteParaDesignar {
+        parte_id: id.into(),
+        semana_ordinal: 0,
+        tipo,
+        tem_ajudante,
+    };
+    let partes = vec![
+        parte("demo", TipoParte::MinisterioDemonstracao, true),
+        parte("estudo", TipoParte::EstudoBiblico, false),
+    ];
+
+    for _ in 0..20 {
+        let r = gerar_atribuicoes(&pessoas, &[], &partes, com_homens_nas_demonstracoes());
+        assert_eq!(r[1].pessoa_id, Some(1));
+        assert_ne!(r[0].pessoa_id, Some(1));
+        assert_ne!(r[0].ajudante_id, Some(1));
+    }
+}

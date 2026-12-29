@@ -72,6 +72,10 @@ export interface Config {
   usar_anciaos_leitura_ebc: boolean;
   sala_b: boolean;
   sala_c: boolean;
+  /** Homens também fazem demonstrações, sempre em duplas do mesmo sexo. */
+  usar_homens_demonstracoes: boolean;
+  /** Mostra o dia da reunião no cabeçalho de cada semana impressa. */
+  exibir_dia_reuniao: boolean;
 }
 
 export interface ParteWeb {

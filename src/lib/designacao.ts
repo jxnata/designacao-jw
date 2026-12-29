@@ -278,6 +278,7 @@ export async function gerarPreview(
       usar_servos_estudo_biblico: config.usar_servos_estudo_biblico,
       usar_anciaos_leitura: config.usar_anciaos_leitura,
       usar_anciaos_leitura_ebc: config.usar_anciaos_leitura_ebc,
+      usar_homens_demonstracoes: config.usar_homens_demonstracoes,
     },
   });
 

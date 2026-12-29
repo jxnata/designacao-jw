@@ -6,6 +6,24 @@ versionamento é [semver](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Homens nas demonstrações** de "Faça Seu Melhor no Ministério": nova
+  opção em Configurações (desligada por padrão). Quando ligada, homens e
+  mulheres entram no sorteio, sempre em duplas do mesmo sexo.
+- **Dia exato da reunião na programação impressa** (ex.: "quarta, 30 de
+  dezembro"), abaixo da semana e dos capítulos da Bíblia: nova opção em
+  Configurações (desligada por padrão).
+- **Salvar S-89 para impressão**: na tela de impressão, gera um único PDF em
+  A4 com quatro S-89 por página e linhas de corte.
+
+### Alterado
+
+- Tela de Configurações reorganizada em duas colunas, com as opções
+  agrupadas por assunto e aviso de alterações não salvas.
+- No preview, trocar o estudante de uma demonstração por alguém do outro
+  sexo limpa o ajudante, para a dupla continuar do mesmo sexo.
+
 ## [2.2.0] — 2026-12-28
 
 ### Adicionado
