@@ -6,6 +6,14 @@ versionamento é [semver](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Atualização pelo próprio app**: em Configurações, o botão "Verificar
+  atualizações" consulta a última versão publicada no GitHub, mostra o que
+  mudou e, com "Atualizar agora", baixa, instala e reabre o app. A internet
+  só é usada quando o botão é clicado. Quem está na 2.1.0 ou anterior
+  precisa instalar esta versão manualmente uma última vez.
+
 ## [2.1.0] — 2026-12-28
 
 ### Adicionado

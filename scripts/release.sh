@@ -48,6 +48,12 @@ if [[ "$current_branch" != "master" && "$current_branch" != "main" ]]; then
   [[ "$confirm" =~ ^[Yy]$ ]] || exit 1
 fi
 
+if [[ -z "$(jq -r '.plugins.updater.pubkey // ""' "$TAURI_CONF")" ]]; then
+  echo "Erro: 'plugins.updater.pubkey' está vazio em $TAURI_CONF." >&2
+  echo "Gere a chave de assinatura antes do release (ver README, 'Atualização automática')." >&2
+  exit 1
+fi
+
 git fetch origin --tags --quiet
 
 current_version="$(jq -r '.version' "$PACKAGE_JSON")"
@@ -163,5 +169,5 @@ git push origin "$tag"
 
 echo ""
 echo "Tag $tag enviada. O workflow 'Release' foi disparado no GitHub Actions"
-echo "e vai buildar para Windows, macOS e Linux, publicando um release draft."
+echo "e vai buildar para Windows, macOS e Linux, publicando o release quando os três terminarem."
 echo "Acompanhe em: https://github.com/jxnata/designacao-jw/actions"

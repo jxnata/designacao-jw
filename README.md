@@ -11,7 +11,9 @@ gravar, e gera uma página imprimível no layout do modelo em PDF.
 
 O app nunca acessa a internet para buscar conteúdo da reunião — toda a
 importação acontece a partir do arquivo que você baixa manualmente, em
-conformidade com os termos de uso do jw.org.
+conformidade com os termos de uso do jw.org. A internet só é usada para
+atualizar o próprio app, e apenas quando você clica em "Verificar
+atualizações", em Configurações.
 
 ## Rodando em desenvolvimento
 
@@ -47,20 +49,45 @@ npm run test     # parsers da apostila (.jwpub e PDF) e demais testes do fronten
 
 Builds para macOS, Linux e Windows são gerados automaticamente pelo GitHub
 Actions (`.github/workflows/release.yml`) sempre que uma tag `v*` é
-publicada:
+publicada, o que é feito pelo script de release:
 
 ```bash
-git tag v0.1.0
-git push --tags
+scripts/release.sh <patch|minor|major|X.Y.Z>
 ```
 
-O workflow cria um *release draft* no GitHub com os instaladores dos três
-sistemas. Como o app não é assinado digitalmente:
+O workflow cria um rascunho de release com os instaladores dos três sistemas
+e o publica quando todos terminam. Como o app não é assinado digitalmente:
 
 - **macOS**: na primeira abertura, clique com o botão direito no app →
   "Abrir" (o Gatekeeper bloqueia apps não notarizados na abertura normal).
 - **Windows**: o SmartScreen pode avisar que o app não é reconhecido — clique
   em "Mais informações" → "Executar assim mesmo".
+
+### Atualização automática
+
+O app se atualiza com o
+[updater do Tauri](https://v2.tauri.app/plugin/updater/), que só aceita
+pacotes assinados com a chave do projeto. Configuração única:
+
+1. Gere o par de chaves (guarde a senha escolhida):
+
+   ```bash
+   npm run tauri signer generate -- -w ~/.tauri/designacao-jw.key
+   ```
+
+2. Cole o conteúdo de `~/.tauri/designacao-jw.key.pub` em
+   `plugins.updater.pubkey`, no `src-tauri/tauri.conf.json`.
+3. Cadastre a chave privada e a senha nos secrets do repositório:
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/designacao-jw.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+   ```
+
+**Guarde uma cópia da chave privada e da senha em local seguro e nunca as
+versione.** Se forem perdidas, os apps já instalados deixam de aceitar
+atualizações e precisam ser reinstalados manualmente. Para rodar
+`npm run tauri build` localmente, defina essas mesmas variáveis de ambiente.
 
 ## Estrutura
 

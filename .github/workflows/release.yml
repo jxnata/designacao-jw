@@ -4,12 +4,54 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
+permissions:
+  contents: write
+
+# O release nasce como rascunho e só é publicado quando os três sistemas
+# terminam: o app instalado procura `latest.json` no último release
+# publicado, e não pode encontrar uma versão pela metade.
 jobs:
+  preparar:
+    runs-on: ubuntu-22.04
+    outputs:
+      release_id: ${{ steps.release.outputs.release_id }}
+      notas: ${{ steps.release.outputs.notas }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir chave de assinatura das atualizações
+        env:
+          CHAVE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "::error::Falta o secret TAURI_SIGNING_PRIVATE_KEY (ver README, 'Atualização automática')."
+            exit 1
+          fi
+          if [ -z "$(jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json)" ]; then
+            echo "::error::plugins.updater.pubkey está vazio em src-tauri/tauri.conf.json."
+            exit 1
+          fi
+
+      - name: Criar o rascunho do release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          scripts/notas-versao.sh "$TAG" > notas.md
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "Designações $TAG" --notes-file notas.md
+          fi
+          echo "release_id=$(gh release view "$TAG" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+          {
+            echo "notas<<FIM_DAS_NOTAS"
+            cat notas.md
+            echo "FIM_DAS_NOTAS"
+          } >> "$GITHUB_OUTPUT"
+
   release:
-    permissions:
-      contents: write
+    needs: preparar
     strategy:
       fail-fast: false
       matrix:
@@ -50,14 +92,37 @@ jobs:
       - name: Instalar dependências do frontend
         run: npm ci
 
-      - name: Build e release via tauri-action
+      - name: Build e envio via tauri-action
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          releaseId: ${{ needs.preparar.outputs.release_id }}
           tagName: ${{ github.ref_name }}
-          releaseName: "Designações v__VERSION__"
-          releaseBody: "Build automático gerado pelo GitHub Actions."
-          releaseDraft: false
-          prerelease: false
+          releaseBody: ${{ needs.preparar.outputs.notas }}
+          releaseDraft: true
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+
+  publicar:
+    needs: release
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # Os três builds atualizam o mesmo latest.json; se um sobrescrever o
+      # outro, falta uma plataforma — melhor parar aqui do que publicar.
+      - name: Conferir latest.json
+        run: |
+          gh release download "$TAG" --pattern latest.json
+          jq -e '.platforms | has("darwin-aarch64") and has("darwin-x86_64") and has("linux-x86_64") and has("windows-x86_64")' latest.json || {
+            echo "::error::latest.json incompleto: $(jq -c '.platforms | keys' latest.json). Rode de novo o build da plataforma que falta."
+            exit 1
+          }
+
+      - name: Publicar o release
+        run: gh release edit "$TAG" --draft=false --latest
